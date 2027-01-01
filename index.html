@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pelacak Pesanan Dapur Abatii</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Roboto,Arial,sans-serif;background:#f5efe0;color:#173b2c}
+header{background:#0f3d2e;color:#f5efe0;padding:18px 16px}header h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:#cfe3d6;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.card{background:#fff;border-radius:14px;padding:12px;box-shadow:0 1px 4px #0002}
+.card b{display:block;font-size:18px}.card span{font-size:12px;color:#5b6f64}
+.tabs{display:flex;gap:8px;margin:14px 0}button{border:0;border-radius:10px;padding:10px 14px;background:#dce9dd;color:#173b2c;font-weight:600;cursor:pointer}
+button.on,button.primary{background:#176b4d;color:#fff}button.danger{background:#f3d9d7;color:#8c2b24}button.small{padding:6px 10px;font-size:13px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #c8d4c9;border-radius:10px;background:#fff;font:inherit}
+label{font-size:13px;font-weight:600;display:block;margin:10px 0 4px}.row{display:flex;gap:8px}.row>*{flex:1}
+.order,.panel{background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 4px #0002}
+.order h3{margin:0 0 4px}.muted{color:#5b6f64;font-size:13px}.badge{display:inline-block;padding:3px 9px;border-radius:99px;background:#e5efe4;font-size:12px;font-weight:700}
+.badge.batal{background:#f3d9d7}.badge.terkirim{background:#d7e8f5}.total{font-weight:800}.sisa{color:#a34a00;font-weight:700}.lunas{color:#176b4d;font-weight:700}
+ul{margin:8px 0;padding-left:18px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.itemrow{display:grid;grid-template-columns:2fr .7fr 1fr auto;gap:6px;margin:6px 0}.hidden{display:none}
+.menurow{display:grid;grid-template-columns:2fr 1fr auto auto;gap:6px;margin:6px 0}
+@media(max-width:560px){.cards{grid-template-columns:1fr 1fr 1fr}.card b{font-size:15px}.itemrow{grid-template-columns:1.6fr .6fr 1fr auto}}
+</style></head><body>
+<header><h1>Pelacak Pesanan</h1><p>Dapur Abatii — halalan thayyiban. Data tersimpan di perangkat ini.</p></header>
+<main>
+<section class="cards">
+<div class="card"><b id="sumAktif">0</b><span>Pesanan aktif</span></div>
+<div class="card"><b id="sumNilai">Rp0</b><span>Total nilai aktif</span></div>
+<div class="card"><b id="sumSisa">Rp0</b><span>Belum lunas</span></div>
+</section>
+<nav class="tabs">
+<button id="tabPesanan" class="on" onclick="showTab('pesanan')">Pesanan</button>
+<button id="tabMenu" onclick="showTab('menu')">Menu</button>
+<button id="tabData" onclick="showTab('data')">Cadangan</button>
+</nav>
+
+<section id="viewPesanan">
+<div class="row"><input id="cari" placeholder="Cari nama pelanggan..." oninput="render()">
+<select id="filterStatus" onchange="render()"><option value="">Semua status</option><option>baru</option><option>dimasak</option><option>siap</option><option>terkirim</option><option>batal</option></select></div>
+<p><button class="primary" onclick="newOrder()">+ Tambah Pesanan</button></p>
+<div id="formBox" class="panel hidden">
+<h3 id="formTitle">Pesanan baru</h3>
+<label>Nama pelanggan</label><input id="fNama">
+<div class="row"><div><label>Tanggal kirim</label><input id="fTanggal" type="date"></div>
+<div><label>Jam kirim</label><input id="fJam" type="time"></div></div>
+<label>Item pesanan</label><div id="fItems"></div>
+<button class="small" onclick="addItemRow()">+ Item</button>
+<div class="row"><div><label>DP / sudah dibayar (Rp)</label><input id="fBayar" type="number" min="0" value="0" oninput="calcForm()"></div>
+<div><label>Status</label><select id="fStatus"><option>baru</option><option>dimasak</option><option>siap</option><option>terkirim</option><option>batal</option></select></div></div>
+<label>Catatan</label><textarea id="fCatatan" rows="2"></textarea>
+<p>Total: <span class="total" id="fTotal">Rp0</span> · Sisa: <span class="sisa" id="fSisa">Rp0</span></p>
+<div class="actions"><button class="primary" onclick="saveOrder()">Simpan</button>
+<button onclick="hideForm()">Batal</button></div>
+</div>
+<div id="list"></div>
+</section>
+
+<section id="viewMenu" class="hidden">
+<div class="panel"><h3>Daftar menu & harga</h3><p class="muted">Harga bawaan Dapur Abatii, bisa diubah sesuai usaha Anda.</p>
+<div id="menuList"></div>
+<div class="actions"><button class="small" onclick="addMenu()">+ Menu</button>
+<button class="primary small" onclick="saveMenus()">Simpan menu</button>
+<button class="small" onclick="resetMenus()">Kembalikan bawaan</button></div></div>
+</section>
+
+<section id="viewData" class="hidden">
+<div class="panel"><h3>Cadangan data</h3>
+<p class="muted">Ekspor untuk cadangan atau pindah perangkat. Impor akan mengganti data saat ini.</p>
+<div class="actions"><button class="primary" onclick="exportData()">Ekspor JSON</button>
+<label style="margin:0"><span class="badge">Impor dari file</span><input id="importFile" type="file" accept=".json,application/json" class="hidden" onchange="importFile(event)"></label></div>
+<label>Atau salin/tempel JSON di sini</label><textarea id="jsonBox" rows="8"></textarea>
+<div class="actions"><button onclick="copyJson()">Salin</button><button class="primary" onclick="importText()">Impor dari teks</button></div>
+<p class="muted" id="dataMsg"></p></div>
+</section>
+</main>
+<script>
+"use strict";
+var DEFAULT_MENUS=[
+["Cwimie",12000],["Cwimie foam",10000],["Cwimie ekonomis",7000],["Wonton",10000],["Salad buah",7000],
+["Kebab",5000],["Risol mayo",5000],["Risol matcha",5000],["Dimsum isi 2",5000],["Tahu bakso isi 2",5000],
+["Susu kedelai 1 liter",12000],["Susu kedelai botol 500ml",7000],["Susu kedelai plastik 300ml",3000],
+["Es teh",3000],["Es buah",8000],["Es syrup blewah",5000],["Cappucino cincau",5000],["Jus jambu",5000],
+["Lemon tea",5000],["Jeruk peras",5000],["Es kuwut",5000],["Es kopyor",5000],["Es pokak cao",5000],
+["Es cokelat",5000],["Es stroberi",5000],["Es melon susu",5000],["Es cendol",5000],["Koktail buah",5000],
+["Milk tea",5000],["Nugget ayam homemade 1 kg",60000],["Mie basah telur 1 kg",24000],["Kulit pangsit 1/2 kg",12000]
+].map(function(m){return{name:m[0],price:m[1]}});
+function load(key,fallback){try{var v=localStorage.getItem(key);return v?JSON.parse(v):fallback}catch(e){return fallback}}
+var orders=load("pelacak.orders",[]);
+var menus=load("pelacak.menus",null)||JSON.parse(JSON.stringify(DEFAULT_MENUS));
+var editId=null;
+function save(){localStorage.setItem("pelacak.orders",JSON.stringify(orders));localStorage.setItem("pelacak.menus",JSON.stringify(menus))}
+function rp(n){return "Rp"+Math.round(n||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g,".")}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function totalOf(o){return (o.items||[]).reduce(function(s,i){return s+(+i.qty||0)*(+i.price||0)},0)}
+function showTab(t){["pesanan","menu","data"].forEach(function(x){
+document.getElementById("view"+x[0].toUpperCase()+x.slice(1)).classList.toggle("hidden",x!==t);
+document.getElementById("tab"+x[0].toUpperCase()+x.slice(1)).classList.toggle("on",x===t)});if(t==="menu")renderMenus()}
+function render(){
+var aktif=orders.filter(function(o){return o.status!=="terkirim"&&o.status!=="batal"});
+document.getElementById("sumAktif").textContent=aktif.length;
+document.getElementById("sumNilai").textContent=rp(aktif.reduce(function(s,o){return s+totalOf(o)},0));
+document.getElementById("sumSisa").textContent=rp(aktif.reduce(function(s,o){return s+Math.max(0,totalOf(o)-(+o.paid||0))},0));
+var q=document.getElementById("cari").value.toLowerCase(),fs=document.getElementById("filterStatus").value;
+var list=orders.slice().sort(function(a,b){return((a.date||"")+(a.time||"")).localeCompare((b.date||"")+(b.time||""))})
+.filter(function(o){return(!q||(o.name||"").toLowerCase().indexOf(q)>=0)&&(!fs||o.status===fs)});
+document.getElementById("list").innerHTML=list.length?list.map(function(o){
+var t=totalOf(o),sisa=Math.max(0,t-(+o.paid||0));
+return '<article class="order"><h3>'+esc(o.name||"(tanpa nama)")+' <span class="badge '+esc(o.status)+'">'+esc(o.status)+'</span></h3>'+
+'<div class="muted">Kirim: '+esc(o.date||"-")+' '+esc(o.time||"")+'</div><ul>'+
+(o.items||[]).map(function(i){return "<li>"+esc(i.name)+" × "+esc(i.qty)+" — "+rp(i.qty*i.price)+"</li>"}).join("")+"</ul>"+
+(o.note?'<div class="muted">Catatan: '+esc(o.note)+"</div>":"")+
+'<p>Total <span class="total">'+rp(t)+'</span> · Dibayar '+rp(o.paid)+' · '+(sisa?'<span class="sisa">Sisa '+rp(sisa)+'</span>':'<span class="lunas">Lunas</span>')+"</p>"+
+'<div class="actions"><button class="small" onclick="editOrder(\''+o.id+'\')">Edit</button>'+
+'<button class="small" onclick="cycleStatus(\''+o.id+'\')">Status berikutnya</button>'+
+'<button class="small danger" onclick="deleteOrder(\''+o.id+'\')">Hapus</button></div></article>'}).join("")
+:'<div class="panel muted">Belum ada pesanan. Ketuk + Tambah Pesanan.</div>';
+}
+function menuOptions(sel){return menus.map(function(m){return '<option value="'+esc(m.name)+'" data-price="'+m.price+'"'+(m.name===sel?" selected":"")+">"+esc(m.name)+" — "+rp(m.price)+"</option>"}).join("")}
+function addItemRow(item){item=item||{name:menus[0]?menus[0].name:"",qty:20,price:menus[0]?menus[0].price:0};
+var d=document.createElement("div");d.className="itemrow";
+d.innerHTML='<select class="iName" onchange="itemMenuChanged(this)">'+menuOptions(item.name)+'</select>'+
+'<input class="iQty" type="number" min="0" step="any" value="'+esc(item.qty)+'" oninput="calcForm()">'+
+'<input class="iPrice" type="number" min="0" value="'+esc(item.price)+'" oninput="calcForm()">'+
+'<button class="small danger" onclick="this.parentNode.remove();calcForm()">×</button>';
+document.getElementById("fItems").appendChild(d);calcForm()}
+function itemMenuChanged(sel){var p=sel.options[sel.selectedIndex].getAttribute("data-price");
+sel.parentNode.querySelector(".iPrice").value=p;calcForm()}
+function formItems(){return Array.prototype.map.call(document.querySelectorAll("#fItems .itemrow"),function(r){
+return{name:r.querySelector(".iName").value,qty:+r.querySelector(".iQty").value||0,price:+r.querySelector(".iPrice").value||0}})}
+function calcForm(){var t=formItems().reduce(function(s,i){return s+i.qty*i.price},0);
+var sisa=Math.max(0,t-(+document.getElementById("fBayar").value||0));
+document.getElementById("fTotal").textContent=rp(t);document.getElementById("fSisa").textContent=rp(sisa)}
+function newOrder(){editId=null;document.getElementById("formTitle").textContent="Pesanan baru";
+["fNama","fCatatan"].forEach(function(id){document.getElementById(id).value=""});
+document.getElementById("fTanggal").value=new Date().toISOString().slice(0,10);
+document.getElementById("fJam").value="";document.getElementById("fBayar").value=0;
+document.getElementById("fStatus").value="baru";document.getElementById("fItems").innerHTML="";
+addItemRow();document.getElementById("formBox").classList.remove("hidden");window.scrollTo(0,0)}
+function editOrder(id){var o=orders.filter(function(x){return x.id===id})[0];if(!o)return;editId=id;
+document.getElementById("formTitle").textContent="Edit pesanan";
+document.getElementById("fNama").value=o.name||"";document.getElementById("fTanggal").value=o.date||"";
+document.getElementById("fJam").value=o.time||"";document.getElementById("fBayar").value=o.paid||0;
+document.getElementById("fStatus").value=o.status||"baru";document.getElementById("fCatatan").value=o.note||"";
+document.getElementById("fItems").innerHTML="";(o.items||[]).forEach(addItemRow);if(!o.items||!o.items.length)addItemRow();
+document.getElementById("formBox").classList.remove("hidden");window.scrollTo(0,0)}
+function hideForm(){document.getElementById("formBox").classList.add("hidden")}
+function saveOrder(){var o={id:editId||("o"+Date.now()),name:document.getElementById("fNama").value.trim(),
+date:document.getElementById("fTanggal").value,time:document.getElementById("fJam").value,
+items:formItems(),paid:+document.getElementById("fBayar").value||0,
+status:document.getElementById("fStatus").value,note:document.getElementById("fCatatan").value.trim()};
+if(!o.name){alert("Nama pelanggan diisi dulu.");return}
+if(editId){orders=orders.map(function(x){return x.id===editId?o:x})}else orders.push(o);
+save();hideForm();render()}
+function deleteOrder(id){if(confirm("Hapus pesanan ini?")){orders=orders.filter(function(o){return o.id!==id});save();render()}}
+function cycleStatus(id){var seq=["baru","dimasak","siap","terkirim"];orders.forEach(function(o){
+if(o.id===id){var i=seq.indexOf(o.status);o.status=i>=0&&i<seq.length-1?seq[i+1]:"terkirim"}});save();render()}
+function renderMenus(){document.getElementById("menuList").innerHTML=menus.map(function(m,i){
+return '<div class="menurow"><input class="mName" value="'+esc(m.name)+'">'+
+'<input class="mPrice" type="number" min="0" value="'+esc(m.price)+'">'+
+'<button class="small danger" onclick="menus.splice('+i+',1);renderMenus()">×</button></div>'}).join("")}
+function collectMenus(){return Array.prototype.map.call(document.querySelectorAll("#menuList .menurow"),function(r){
+return{name:r.querySelector(".mName").value.trim(),price:+r.querySelector(".mPrice").value||0}}).filter(function(m){return m.name})}
+function addMenu(){menus=collectMenus();menus.push({name:"Menu baru",price:5000});renderMenus()}
+function saveMenus(){menus=collectMenus();save();alert("Menu tersimpan.")}
+function resetMenus(){if(confirm("Kembalikan menu ke bawaan Dapur Abatii?")){menus=JSON.parse(JSON.stringify(DEFAULT_MENUS));save();renderMenus()}}
+function exportData(){var data=JSON.stringify({app:"pelacak-dapur-abatii",version:2,orders:orders,menus:menus},null,2);
+document.getElementById("jsonBox").value=data;
+try{var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));
+a.download="pelacak-dapur-abatii.json";a.click()}catch(e){}
+document.getElementById("dataMsg").textContent="JSON siap di kotak teks untuk disalin."}
+function copyJson(){var b=document.getElementById("jsonBox");b.select();
+if(navigator.clipboard)navigator.clipboard.writeText(b.value);else document.execCommand("copy");
+document.getElementById("dataMsg").textContent="Tersalin."}
+function applyImport(text){var d=JSON.parse(text);if(!d||!Array.isArray(d.orders))throw new Error("format");
+if(!confirm("Impor akan mengganti data saat ini. Lanjut?"))return;
+orders=d.orders;if(Array.isArray(d.menus)&&d.menus.length)menus=d.menus;save();render();
+document.getElementById("dataMsg").textContent="Impor berhasil: "+orders.length+" pesanan."}
+function importText(){try{applyImport(document.getElementById("jsonBox").value)}catch(e){alert("JSON tidak valid.")}}
+function importFile(ev){var f=ev.target.files[0];if(!f)return;var r=new FileReader();
+r.onload=function(){try{applyImport(r.result)}catch(e){alert("File tidak valid.")}};r.readAsText(f)}
+render();
+</script></body></html>
