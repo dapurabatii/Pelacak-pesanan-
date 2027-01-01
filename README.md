@@ -9,3 +9,6 @@ Pelacak pesanan sederhana untuk UMKM kuliner. Tanpa login, tanpa internet, data 
 - Gunakan ekspor/impor JSON untuk cadangan atau pindah perangkat.
 
 Dibuat oleh Dapur Abatii, Probolinggo. https://dapurabatii.github.io
+
+## Unduh APK
+[pelacak-dapur-abatii.apk](https://github.com/dapurabatii/Pelacak-pesanan-/raw/main/pelacak-dapur-abatii%20(2).apk)
